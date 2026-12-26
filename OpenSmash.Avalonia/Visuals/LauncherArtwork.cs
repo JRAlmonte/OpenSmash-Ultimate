@@ -273,6 +273,12 @@ public sealed partial class ClassicSurface
                 "settings" => "\u2190 \u2192  TABS     ENTER  CHANGE     ESC  BACK",
                 _ => "ESC  BACK",
             };
+            if (_pad) hint = _view switch   // (PadNavigation.cs)
+            {
+                "home" => "A  CONFIRM     START  PLAY",
+                "mods" => "A  CONFIRM     X  REMOVE     B  BACK     LB RB  PAGE",
+                _ => "A  CONFIRM     B  BACK     LB RB  PAGE",
+            };
             ArtworkTheme.Label(g, hint, FM(11 * s), A(ArtworkTheme.Dim), 0, y, h, sp, StringAlignment.Far, W - 40 * s);
 
             PopFade(g, st);

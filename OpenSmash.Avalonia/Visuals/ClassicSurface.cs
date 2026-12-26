@@ -150,7 +150,10 @@ public sealed partial class ClassicSurface : Control
         DetachedFromVisualTree+=(_,_)=>_animating=false;
     }
 
-    void NextFrame()=>TopLevel.GetTopLevel(this)?.RequestAnimationFrame(_=>{if(!_animating)return;Tick();NextFrame();});
+    void NextFrame()=>TopLevel.GetTopLevel(this)?.RequestAnimationFrame(_=>{if(!_animating)return;if(!HalfRate||(_skipFrame=!_skipFrame))Tick();NextFrame();});
+    // Every second frame on a Steam Deck (Steam says so): the whole window is drawn by the processor, half a core of it at 60 a second.
+    internal static readonly bool HalfRate=Environment.GetEnvironmentVariable("SteamDeck")=="1";
+    bool _skipFrame;
     void Tick()
     {
         UpdateNativeControls();
@@ -320,7 +323,9 @@ public sealed partial class ClassicSurface : Control
             if(_sharePrompt)PaintSharePrompt(g,W,H);
             if(_checkModsPrompt)PaintCheckModsPrompt(g,W,H);
             if(_modal!=null)PaintModal(g,W,H);
+            PaintPadFocus(g);   // (PadNavigation.cs)
             surface.Canvas.Flush();
+            KeepPadFocus();   // (PadNavigation.cs)
         }
         // Avalonia takes DrawImage's source rect as pixels but derives it from the DPI-scaled size; at 96 DPI both agree.
         context.DrawImage(_frame,new Rect(0,0,Bounds.Width,Bounds.Height));
@@ -343,7 +348,7 @@ public sealed partial class ClassicSurface : Control
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
-        base.OnPointerMoved(e);var p=e.GetPosition(this);_keys=false;
+        base.OnPointerMoved(e);var p=e.GetPosition(this);_keys=_pad=false;
         _hover=HitAt(p);
         _mx=(float)(p.X/Math.Max(1,Bounds.Width)-.5)*2;_my=(float)(p.Y/Math.Max(1,Bounds.Height)-.5)*2;
         var edge=_pressed==""?EdgeAt(p):null;if(edge!=null)_hover="";
@@ -381,6 +386,7 @@ public sealed partial class ClassicSurface : Control
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);if(_username.IsFocused)return;
+        if(HandleFocusKey(e.Key)){e.Handled=true;return;}   // (PadNavigation.cs)
         if(_pluginPrompt||_newModsPrompt||_rebuildPrompt||_shaderPrompt||_updatePrompt)
         {
             if(e.Key==Key.Escape&&!_newModsPrompt)FinishChangeChoice("cancel");

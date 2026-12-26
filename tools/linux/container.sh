@@ -11,7 +11,9 @@
 # Run by the launcher (OpenSmash.Avalonia/Core/Commands.cs):  bash tools/linux/container.sh <root> <command> [args]
 #
 # build/container.txt holds its tool and name ("toolbox opensmash"): written when the installer makes one or runs in
-# one of your own. SSBU_CONTAINER=0: no container, whatever that file says.
+# one of your own. SSBU_CONTAINER=0: no container, whatever that file says. SSBU_CONTAINER=build: the launcher and the game
+# run on the system, and only what compiles (the game, the mods' plugins) goes on in the container: for a system that
+# runs the game but has no compiler, such as a Steam Deck whose Steam can't open the container for the launcher.
 
 CONTAINER_NAME=opensmash
 _probe="${SSBU_CONTAINER_PROBE:-}"   # (tests: the folder /run and /etc are looked for in)
@@ -63,10 +65,32 @@ _container_enter() {
     while IFS= read -r entry; do env+=("$entry"); done < <(compgen -e | grep -E \
         '^(SSBU_|OPENSMASH_|DXVK_|MESA_|RADV_|VK_|SDL_|STEAM_|Steam|GAMESCOPE_|MANGOHUD|LC_|LANG$|PYTHON(IOENCODING|UNBUFFERED)$)' |
         while IFS= read -r n; do printf '%s=%s\n' "$n" "${!n//$'\n'/ }"; done)
-    if [ "$tool" = toolbox ]; then
-        exec toolbox run --container "$name" env "${env[@]}" "$@"
+    local enter=(distrobox enter "$name" --) hard full
+    [ "$tool" = toolbox ] && enter=(toolbox run --container "$name")
+    # Steam starts programs with a lower hard limit on open files than the container was made with, and it can't be entered
+    # then ("setrlimit RLIMIT_NOFILE: Operation not permitted"): it is entered from your service manager, which has the full one
+    hard="$(ulimit -Hn)"
+    full="${SSBU_CONTAINER_NOFILE:-$(systemctl --user show -p DefaultLimitNOFILE --value 2>/dev/null)}"
+    if [[ "$hard" =~ ^[0-9]+$ && ( "$full" = infinity || ( "$full" =~ ^[0-9]+$ && "$hard" -lt "$full" ) ) ]] &&
+        command -v systemd-run >/dev/null 2>&1; then
+        local pass=()
+        for entry in DISPLAY WAYLAND_DISPLAY XAUTHORITY; do [ -n "${!entry:-}" ] && pass+=("--setenv=$entry=${!entry}"); done
+        enter=(systemd-run --user --pipe --wait --collect --quiet "--working-directory=$root" "${pass[@]}" "${enter[@]}")
     fi
-    exec distrobox enter "$name" -- env "${env[@]}" "$@"
+    exec "${enter[@]}" env "${env[@]}" "$@"
+}
+
+_container_compiles() {   # <command> [args]: it needs the compiler (SSBU_CONTAINER=build)
+    local arg mods=""
+    for arg in "$@"; do
+        case "$arg" in
+            */build_game.py|*/build_linux.py|*/rebuild-all.sh|*/tools/linux/install.sh|*/install-opensmash.sh) return 0;;
+            */os_mods.py) mods=1;;
+            build|refresh|enable|disable) [ -n "$mods" ] && return 0;;
+            *) [ -n "$mods" ] && return 1;;
+        esac
+    done
+    return 1
 }
 
 container_run() {
@@ -74,6 +98,7 @@ container_run() {
     shift
     [ "${SSBU_CONTAINER:-}" != 0 ] && [ -f "$root/build/container.txt" ] || return 0
     container_inside && return 0
+    [ "${SSBU_CONTAINER:-}" = build ] && ! _container_compiles "$@" && return 0
     read -r tool name <"$root/build/container.txt"
     if ! command -v "$tool" >/dev/null 2>&1 || ! _container_there "$name"; then
         echo "OpenSmash was set up in the $tool container \"$name\", which is not there any more."

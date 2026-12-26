@@ -168,6 +168,35 @@ class ContainerTests(unittest.TestCase):
         code, out, _ = self.run_script("tools/linux/container.sh", self.root.as_posix(), "echo", "as it is")
         self.assertEqual((code, out.strip()), (0, "as it is"))
 
+    def test_build_mode_takes_only_the_compiling_into_it(self):
+        self.system(BAZZITE, ostree=True)
+        (self.root / "build").mkdir(exist_ok=True)
+        (self.root / "build/container.txt").write_text("distrobox opensmash\n", newline="\n")
+        self.tool("distrobox")
+        root, env = self.root.as_posix(), {"SSBU_CONTAINER": "build", "SSBU_CONTAINER_NOFILE": "0"}
+        for inside, *command in ((True, "tools/os_mods.py", "build"), (True, "tools/os_mods.py", "enable", "a mod"),
+                                 (True, "tools/build_game.py"), (True, "tools/linux/install.sh", "--yes"),
+                                 (False, "tools/os_mods.py", "status"), (False, "tools/os_mods.py", "remove", "build"),
+                                 (False, "tools/linux/play.sh"), (False, "tools/data_location.py")):
+            command[0] = f"{root}/{command[0]}"
+            _code, out, ran = self.run_script("tools/linux/container.sh", root, "echo", *command, there=True, env=env)
+            self.assertEqual(any("distrobox enter opensmash" in r for r in ran), inside, command)
+            self.assertEqual(out.strip() == " ".join(command), not inside, command)
+
+    def test_steams_low_limit_goes_through_the_service_manager(self):
+        self.system(BAZZITE, ostree=True)
+        (self.root / "build").mkdir(exist_ok=True)
+        (self.root / "build/container.txt").write_text("distrobox opensmash\n", newline="\n")
+        self.tool("distrobox")
+        self.tool("systemd-run")
+        root = self.root.as_posix()
+        for floor, through in (("999999999999", "systemd-run --user --pipe --wait"), ("0", "distrobox enter opensmash")):
+            _code, _out, ran = self.run_script("tools/linux/container.sh", root, "echo", "x", there=True, env={"SSBU_CONTAINER_NOFILE": floor})
+            if floor != "0" and subprocess.run([bash(), "-c", "ulimit -Hn"], capture_output=True, text=True).stdout.strip() == "unlimited":
+                continue
+            self.assertTrue(ran[0].startswith(through), ran)
+            self.assertIn("distrobox enter opensmash -- env", ran[0])
+
 
 if __name__ == "__main__":
     unittest.main()
