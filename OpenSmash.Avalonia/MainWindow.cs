@@ -55,7 +55,7 @@ public sealed partial class MainWindow : Window
         {
             Surface.StartEntrance();
             _opened=true;
-            if(enableBackgroundActions){_=CheckExternalChanges(atBoot:true);CommunityStart();}
+            if(enableBackgroundActions){_=CheckExternalChanges(atBoot:true);CommunityStart();PadStart();}   // (PadStart: MainWindow.Pad.cs)
             Surface.Focus();
             if(Screens.Primary is { } screen)
             {
@@ -65,7 +65,7 @@ public sealed partial class MainWindow : Window
                 Position=new PixelPoint(screen.WorkingArea.X+(screen.WorkingArea.Width-w)/2,screen.WorkingArea.Y+(screen.WorkingArea.Height-h)/2);
             }
         };
-        Closed+=(_,_)=>{_closed=true;CommunityStop();Surface.CancelChangePrompt();_shaderCancel?.Cancel();};
+        Closed+=(_,_)=>{_closed=true;PadStop();CommunityStop();Surface.CancelChangePrompt();_shaderCancel?.Cancel();};
         if(enableBackgroundActions)Activated+=(_,_)=>{if(_opened)_=CheckExternalChanges();};
         string? root=null;int at=Array.IndexOf(args,"--project");if(at>=0&&at+1<args.Length)root=args[at+1];
         try

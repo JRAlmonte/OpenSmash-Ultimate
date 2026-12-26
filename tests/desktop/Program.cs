@@ -347,6 +347,7 @@ try
     ThemePersistenceChecks.Run(root);
     SettingsChecks.Run(root);
     RemapChecks.Run(root);
+    PadChecks.Run(root,screenshot==null?null:Path.GetDirectoryName(screenshot));
     CommunityChecks.Run(root);
     CommunityChecks.Render(root,screenshot==null?null:Path.GetDirectoryName(screenshot));
     AccountChecks.Run(root,fixture);

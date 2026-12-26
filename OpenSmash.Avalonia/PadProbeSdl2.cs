@@ -118,6 +118,9 @@ namespace OpenSmash.Launcher
             return held;
         }
 
+        public (short X, short Y) LeftStick(uint id) =>
+            started && opened.TryGetValue(id, out var known) ? (axis!(known.Gp, 0), axis!(known.Gp, 1)) : ((short)0, (short)0);
+
         public void Dispose()
         {
             foreach (var known in opened.Values) close?.Invoke(known.Gp);

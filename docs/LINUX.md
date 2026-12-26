@@ -53,6 +53,10 @@ on its home page: the sign-in opens in your browser and comes back to the launch
 game a lobby ticket (`build/cache/online_pass.txt`, readable by you alone) and renews it while the game runs.
 `play-ssbu.sh` started on its own uses the ticket the launcher wrote last while it is still good.
 
+A game pad works in it, in Steam's Game Mode too: the D-pad or left stick moves, **A** presses, **B** goes back, **LB / RB**
+change the page, **X** removes the mod in focus and **Start** opens the PLAY page. The arrow keys, Enter and Esc do the same.
+The mod browser's page (*Browse mods*) still needs a mouse or the touch screen; B leaves it. `OPENSMASH_LAUNCHER_PAD=0` turns the pad off.
+
 The web launcher below stays as the fallback: `bash opensmash-launcher.sh --web`, or automatically when
 `OpenSmash-Launcher` is not there or stops at once (its reason goes to `build/launcher.log`). It cannot sign
 in: on the official lobbies it uses a ticket a signed-in launcher left, and says to sign in when there is none.
@@ -114,7 +118,9 @@ there: it is remembered the same way. Build, shader preparation and game must ru
 are prepared for the graphics driver in it. Keep OpenSmash in your home folder, which the container sees. Remove the container with
 `distrobox rm --force opensmash` or `toolbox rm --force opensmash`; the next installer run offers a new one.
 
-`SSBU_CONTAINER=0` ignores the container. `--host-packages` adds the packages to the system itself after all, with
+`SSBU_CONTAINER=0` ignores the container. `SSBU_CONTAINER=build` runs the launcher and the game on the system itself and
+uses the container only to compile (the game's build, *Rebuild plugins*): set it for a Steam shortcut on a Steam Deck whose
+Steam can't open the container. `--host-packages` adds the packages to the system itself after all, with
 the risks above (SteamOS also needs `sudo steamos-readonly disable`). This flow has been checked with stand-ins for the
 two tools only, not yet on one of these systems: please report how it goes.
 
