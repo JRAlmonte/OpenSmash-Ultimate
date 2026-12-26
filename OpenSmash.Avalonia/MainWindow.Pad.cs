@@ -34,7 +34,9 @@ public sealed partial class MainWindow
     {
         if (Environment.GetEnvironmentVariable("OPENSMASH_LAUNCHER_PAD") == "0") return;
         _padTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
-        _padTimer.Tick += (_, _) => PadTick(_padClock.Elapsed.TotalSeconds, IsActive || OwnedWindows.Any(w => w.IsActive));
+        // (Steam's Game Mode, gamescope, never tells a window that it is active, though it has the keys)
+        bool gamescope = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GAMESCOPE_WAYLAND_DISPLAY"));
+        _padTimer.Tick += (_, _) => PadTick(_padClock.Elapsed.TotalSeconds, gamescope || IsActive || OwnedWindows.Any(w => w.IsActive));
         _padTimer.Start();
     }
 
